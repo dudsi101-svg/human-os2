@@ -435,7 +435,21 @@ will flag it as an unused import.
   the same for `call_authorization.py` and its `AgentRuntime` integration point. Check the
   relevant contract doc before changing any of these code paths' public shape.
 
-## Praca nad aplikacją Dzik OS (`apps/dzik-os/`)
+## Praca nad aplikacją KuSobieOS (`apps/dzik-os/`)
+
+**Nazwa produktu to KuSobieOS** (decyzja właściciela 28.11.2026). Aplikacja
+powstała jako Dzik OS — narzędzie trenerskie — i od listopada 2026 jest
+**nazwaną gałęzią inicjatywy Human OS** w warstwie Applications: warstwą,
+w której obietnica konstytucji staje się wykonalna dla jednej osoby.
+Pozycjonowanie, zakres, geny wspierane i zagrożone:
+`docs/adr/ADR-KUSOBIE-001-kusobieos-jako-galaz-inicjatywy.md` — **przeczytaj
+je przed zmianą kierunku czegokolwiek w tej aplikacji.**
+
+Katalog `apps/dzik-os/`, prefiks zmiennych `DZIK_`, nazwa aplikacji na Fly
+i domena poczty **zostają celowo**: ich zmiana to ingerencja w działające
+sekrety i wdrożenie bez korzyści dla użytkownika. Stan sprzed zmiany kierunku:
+gałąź `archiwum/dzik-os-0.80.0`.
+
 
 Obowiązuje także `/AGENTS.md`. Pracuje **jedna sesja pisząca naraz**.
 Jeśli właściciel nie wyznaczył Cię jawnie jako aktywnego piszącego albo

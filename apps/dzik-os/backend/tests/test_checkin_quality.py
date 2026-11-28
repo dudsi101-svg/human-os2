@@ -12,11 +12,21 @@
 from __future__ import annotations
 
 import io
+from datetime import timedelta
 
 from conftest import CLIENT_A, CLIENT_B, COACH, get_user_id, login, make_png
 
+from dzik_os.dates import local_today
+
 # Tydzień poza kolizją z seedem i innymi testami checkinów.
-WEEK = "2026-09-14"
+# Tydzień raportu MUSI być liczony od dziś, nie zapisany na sztywno: monitoring
+# zwraca okno ostatnich dni (tu `days=60`), więc data z przeszłości wypada z
+# okna wraz z upływem czasu i test zaczyna padać sam z siebie — tak padł
+# 28.11.2026 na dacie 2026-09-14. Bierzemy poniedziałek DWA tygodnie temu:
+# mieści się w oknie, a jednocześnie nie koliduje z raportem klienta A z
+# seedu, który stoi na poniedziałku SPRZED tygodnia (seed.py: monday - 7 dni).
+_PONIEDZIALEK = local_today() - timedelta(days=local_today().weekday())
+WEEK = (_PONIEDZIALEK - timedelta(days=14)).isoformat()
 
 
 def _upload_png(client, headers, name="foto.png"):

@@ -3,8 +3,11 @@
 żywieniowy, agregacja trendów; eksport Excel."""
 
 import io
+from datetime import timedelta
 
 from conftest import CLIENT_A, COACH, get_user_id, login
+
+from dzik_os.dates import local_today
 
 
 def _first_supplement_item(seeded, hc, id_a):
@@ -106,22 +109,31 @@ def test_invalid_schedule_item_rejected_for_observation(seeded):
 def test_nutrition_log_upsert_and_monitoring_series(seeded):
     ha = login(seeded, CLIENT_A)
     id_a = get_user_id(seeded, ha)
+    # Dzień liczony od dziś, nie zapisany na sztywno: lista i seria
+    # monitoringu zwracają okno ostatnich 30 dni, więc data z przeszłości
+    # wypada z okna wraz z upływem czasu i test zaczyna padać sam z siebie
+    # (tak padł 28.11.2026 na dacie 2026-08-17). Piętnaście dni wstecz
+    # mieści się w oknie i nie koliduje z dziennikiem z seedu, który
+    # zajmuje dni od dziś do dziś-9 (seed.py: range(10)).
+    dzien = (local_today() - timedelta(days=15)).isoformat()
     r = seeded.post(f"/api/clients/{id_a}/nutrition-log", headers=ha, json={
-        "logged_on": "2026-08-17", "kcal": 2100, "protein_g": 170, "water_l": 2.5,
+        "logged_on": dzien, "kcal": 2100, "protein_g": 170, "water_l": 2.5,
     })
     assert r.status_code == 201
     log_id = r.json()["id"]
     r2 = seeded.post(f"/api/clients/{id_a}/nutrition-log", headers=ha, json={
-        "logged_on": "2026-08-17", "kcal": 2250,
+        "logged_on": dzien, "kcal": 2250,
     })
     assert r2.json()["id"] == log_id  # upsert, nie duplikat
 
     logs = seeded.get(f"/api/clients/{id_a}/nutrition-log", headers=ha).json()["logs"]
-    entry = next(x for x in logs if x["logged_on"] == "2026-08-17")
+    # Wybieramy po ZWRÓCONYM identyfikatorze, nie po dacie: dzień z seedu i
+    # dzień testu mogłyby się kiedyś pokryć, a wtedy czytalibyśmy cudzy wpis.
+    entry = next(x for x in logs if x["id"] == log_id)
     assert entry["kcal"] == 2250
 
     monitoring = seeded.get(f"/api/clients/{id_a}/monitoring", headers=ha).json()
-    assert any(pt["date"] == "2026-08-17" and pt["value"] == 2250
+    assert any(pt["date"] == dzien and pt["value"] == 2250
               for pt in monitoring["nutrition"]["log_series"])
     assert monitoring["nutrition"]["target_kcal"] == 2300  # z diety seedu
 
