@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
@@ -1019,3 +1019,43 @@ class ZakonczenieProbyIn(BaseModel):
     kod: Literal["R+", "R?+", "R0", "R?0", "R-", "R±", "RL", "RW"]
     podsumowanie: str = Field(min_length=1, max_length=2000)
     powod_nierozstrzygniecia: str | None = Field(default=None, max_length=600)
+
+
+# --- Model siebie (KuSobieOS 0.81.0) --------------------------------------
+
+
+class DeklaracjaIn(BaseModel):
+    """To, co człowiek o sobie mówi. `tresc` jest dowolna (liczba, napis,
+    obiekt), bo model siebie nie narzuca kształtu temu, co ktoś o sobie wie."""
+
+    temat: str = Field(min_length=1, max_length=120)
+    tresc: Any
+
+
+class UstalenieZProbyIn(BaseModel):
+    """Ustalenie z ZAKOŃCZONEJ próby — zapisze się jako pomiar, nie jako
+    deklaracja, i poniesie odnośnik do tej próby."""
+
+    proba_id: str = Field(min_length=1, max_length=40)
+    temat: str = Field(min_length=1, max_length=120)
+    tresc: Any
+
+
+class HipotezaIn(BaseModel):
+    """Hipoteza MUSI wskazać, na czym się opiera — Core odrzuca bezpodstawną.
+    `pewnosc` jest liczbą 0–1 dla Core, ale interfejsowi oddajemy wyłącznie
+    pasmo (niskie/średnie/wysokie): „0,87" udaje precyzję, której nie ma."""
+
+    temat: str = Field(min_length=1, max_length=120)
+    tresc: Any
+    pewnosc: float = Field(ge=0.0, le=1.0)
+    opiera_sie_na: list[str] = Field(min_length=1, max_length=20)
+    alternatywy: list[str] = Field(default=[], max_length=10)
+
+
+class PoprawkaIn(BaseModel):
+    tresc: Any
+
+
+class RozstrzygniecieNapieciaIn(BaseModel):
+    rozstrzygniecie: str = Field(min_length=1, max_length=1000)

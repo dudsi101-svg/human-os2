@@ -430,6 +430,22 @@ MATRIX: dict[tuple[str, str], Access] = {
     ("POST", "/api/proby/{proba_id}/pomiary"): Access.RESOURCE_SCOPED,
     ("POST", "/api/proby/{proba_id}/zdarzenia"): Access.RESOURCE_SCOPED,
     ("POST", "/api/proby/{proba_id}/zakoncz"): Access.RESOURCE_SCOPED,
+    # Model siebie (KuSobieOS 0.81.0). Podmiot bierzemy z SESJI — w tych
+    # ścieżkach nie ma identyfikatora osoby, więc nie ma czego podmienić.
+    # Trasy z {record_id}/{tension_id} autoryzuje właściciel wpisu, a brak
+    # wpisu i cudzy wpis dają jednakowe 404: rozróżnienie ich samo w sobie
+    # potwierdzałoby, że taki wpis istnieje.
+    ("GET", "/api/model-siebie"): Access.AUTHENTICATED,
+    ("POST", "/api/model-siebie/deklaracje"): Access.AUTHENTICATED,
+    ("POST", "/api/model-siebie/ustalenia"): Access.AUTHENTICATED,
+    ("POST", "/api/model-siebie/hipotezy"): Access.AUTHENTICATED,
+    ("POST", "/api/model-siebie/napiecia/wykryj"): Access.AUTHENTICATED,
+    ("GET", "/api/model-siebie/wpisy/{record_id}/dlaczego"): Access.RESOURCE_SCOPED,
+    ("POST", "/api/model-siebie/wpisy/{record_id}/potwierdz"): Access.RESOURCE_SCOPED,
+    ("POST", "/api/model-siebie/wpisy/{record_id}/odrzuc"): Access.RESOURCE_SCOPED,
+    ("POST", "/api/model-siebie/wpisy/{record_id}/popraw"): Access.RESOURCE_SCOPED,
+    ("POST", "/api/model-siebie/wpisy/{record_id}/przedawnij"): Access.RESOURCE_SCOPED,
+    ("POST", "/api/model-siebie/napiecia/{tension_id}/rozstrzygnij"): Access.RESOURCE_SCOPED,
     ("GET", "/api/push/public-key"): Access.PUBLIC,
     ("POST", "/api/push/subscribe"): Access.RESOURCE_SCOPED,
     ("POST", "/api/push/unsubscribe"): Access.RESOURCE_SCOPED,
