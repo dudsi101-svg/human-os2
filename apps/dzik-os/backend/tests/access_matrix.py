@@ -414,6 +414,22 @@ MATRIX: dict[tuple[str, str], Access] = {
     # Bloki jak szablony (0.76.0): plan klienta z samych bloków — trener z relacją
     # i zgodą; klient → 403, trener bez relacji → 404 (cudzy blok też 404).
     ("POST", "/api/clients/{client_id}/plans/from-blocks"): Access.CLIENT_SCOPED,
+    # Próby na sobie (KuSobieOS 0.81.0). Podmiotem jest ZAWSZE zalogowany
+    # człowiek: lista i tworzenie biorą właściciela z sesji, a nie ze
+    # ścieżki, więc AUTHENTICATED. Trasy z {proba_id} autoryzuje właściciel
+    # zasobu — cudza próba daje 404, nie 403, żeby identyfikator nie
+    # potwierdzał jej istnienia. Nie ma tu ŻADNEJ trasy trenerskiej:
+    # trener zobaczy próbę tylko wtedy, gdy człowiek osobno udzieli mu
+    # dostępu, a takiej ścieżki ta runda nie dodaje.
+    ("GET", "/api/proby"): Access.AUTHENTICATED,
+    ("POST", "/api/proby"): Access.AUTHENTICATED,
+    ("GET", "/api/proby/{proba_id}"): Access.RESOURCE_SCOPED,
+    ("POST", "/api/proby/{proba_id}/start"): Access.RESOURCE_SCOPED,
+    ("POST", "/api/proby/{proba_id}/punkt-odniesienia"): Access.RESOURCE_SCOPED,
+    ("POST", "/api/proby/{proba_id}/aktywuj"): Access.RESOURCE_SCOPED,
+    ("POST", "/api/proby/{proba_id}/pomiary"): Access.RESOURCE_SCOPED,
+    ("POST", "/api/proby/{proba_id}/zdarzenia"): Access.RESOURCE_SCOPED,
+    ("POST", "/api/proby/{proba_id}/zakoncz"): Access.RESOURCE_SCOPED,
     ("GET", "/api/push/public-key"): Access.PUBLIC,
     ("POST", "/api/push/subscribe"): Access.RESOURCE_SCOPED,
     ("POST", "/api/push/unsubscribe"): Access.RESOURCE_SCOPED,
