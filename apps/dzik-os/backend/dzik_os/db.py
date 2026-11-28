@@ -1627,3 +1627,163 @@ MIGRATIONS.append(
         "ALTER TABLE calorie_estimates ADD COLUMN bmi FLOAT",
     ])
 )
+
+MIGRATIONS.append(
+    (43, "KuSobieOS: próby na sobie (N-of-1) i model siebie", [
+        # Wyłącznie CREATE TABLE/INDEX — nic istniejącego nie jest ruszane,
+        # więc wycofanie = ignorowanie tych tabel. Numer 42 = bilans
+        # kaloryczny wg specyfikacji 1.0 (PR #80, scalony przed tą rundą).
+        #
+        # Reguły tej pętli należą do Core (hos_engine.experiment_engine,
+        # hos_engine.self_model); te tabele są WYŁĄCZNIE trwałością.
+        # Kolumny `*_json` niosą struktury, których kształtem włada Core —
+        # aplikacja nie ma prawa o nich stanowić (warstwa niższa nie
+        # redefiniuje wyższej).
+        (
+            "CREATE TABLE IF NOT EXISTS proby ("
+            " id VARCHAR(40) PRIMARY KEY,"
+            " owner_user_id VARCHAR(40) NOT NULL REFERENCES users(id),"
+            " pytanie TEXT NOT NULL,"
+            " dziedzina VARCHAR(40) NOT NULL DEFAULT 'body',"
+            " process_class VARCHAR(30) NOT NULL,"
+            " evidence_domain VARCHAR(20) NOT NULL,"
+            " baseline_quality VARCHAR(10) NOT NULL DEFAULT 'BL0',"
+            " state VARCHAR(20) NOT NULL DEFAULT 'DRAFT',"
+            " consent_confirmed BOOLEAN NOT NULL DEFAULT 0,"
+            " hypothesis_json TEXT NOT NULL,"
+            " protocol_json TEXT NOT NULL,"
+            " metrics_json TEXT NOT NULL,"
+            " master_test_json TEXT NOT NULL,"
+            " hypothesis_history_json TEXT NOT NULL DEFAULT '[]',"
+            " protocol_history_json TEXT NOT NULL DEFAULT '[]',"
+            " launch_thresholds_json TEXT,"
+            " launched_at VARCHAR(40),"
+            " outcome VARCHAR(10),"
+            " result_json TEXT,"
+            " escalated BOOLEAN NOT NULL DEFAULT 0,"
+            " created_at VARCHAR(40) NOT NULL,"
+            " updated_at VARCHAR(40) NOT NULL)"
+        ),
+        # §4.2 zakazuje cichego łączenia źródeł — wiersz per źródło.
+        (
+            "CREATE TABLE IF NOT EXISTS proba_obserwacje ("
+            " id VARCHAR(40) PRIMARY KEY,"
+            " proba_id VARCHAR(40) NOT NULL REFERENCES proby(id),"
+            " owner_user_id VARCHAR(40) NOT NULL REFERENCES users(id),"
+            " metric_id VARCHAR(40) NOT NULL,"
+            " day INTEGER NOT NULL,"
+            " value FLOAT NOT NULL,"
+            " source VARCHAR(20) NOT NULL,"
+            " recorded_at VARCHAR(40) NOT NULL)"
+        ),
+        (
+            "CREATE TABLE IF NOT EXISTS proba_zdarzenia_bezpieczenstwa ("
+            " id VARCHAR(40) PRIMARY KEY,"
+            " proba_id VARCHAR(40) NOT NULL REFERENCES proby(id),"
+            " owner_user_id VARCHAR(40) NOT NULL REFERENCES users(id),"
+            " severity VARCHAR(10) NOT NULL,"
+            " description TEXT NOT NULL,"
+            " day INTEGER NOT NULL,"
+            " reaction VARCHAR(200) NOT NULL DEFAULT '',"
+            " recorded_at VARCHAR(40) NOT NULL)"
+        ),
+        # Model siebie: odwzorowanie hos_engine.human_model.HumanRecord.
+        # Korekta tworzy NOWY wiersz z `supersedes` (historia nie jest
+        # nadpisywana), a odrzucenie przez człowieka daje CONTESTED —
+        # nigdy usunięcie.
+        (
+            "CREATE TABLE IF NOT EXISTS model_siebie_wpisy ("
+            " id VARCHAR(40) PRIMARY KEY,"
+            " subject_user_id VARCHAR(40) NOT NULL REFERENCES users(id),"
+            " domain VARCHAR(40) NOT NULL,"
+            " key VARCHAR(120) NOT NULL,"
+            " value_json TEXT NOT NULL,"
+            " evidence_type VARCHAR(20) NOT NULL,"
+            " confidence FLOAT NOT NULL,"
+            " source_id VARCHAR(40) NOT NULL,"
+            " status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',"
+            " supersedes VARCHAR(40),"
+            " sensitive BOOLEAN NOT NULL DEFAULT 0,"
+            " tags_json TEXT NOT NULL DEFAULT '[]',"
+            " evidence_refs_json TEXT NOT NULL DEFAULT '[]',"
+            " unit VARCHAR(40),"
+            " consent_scope VARCHAR(60),"
+            " valid_from VARCHAR(40),"
+            " valid_to VARCHAR(40),"
+            " last_confirmed_at VARCHAR(40),"
+            " zrodlo_proby_id VARCHAR(40) REFERENCES proby(id),"
+            " created_at VARCHAR(40) NOT NULL)"
+        ),
+        # Sprzeczność jest informacją, nie błędem do wygładzenia:
+        # nie uśredniamy wpisów i nie wybieramy „nowszego". Rozstrzyga
+        # wyłącznie człowiek.
+        (
+            "CREATE TABLE IF NOT EXISTS model_siebie_napiecia ("
+            " id VARCHAR(40) PRIMARY KEY,"
+            " subject_user_id VARCHAR(40) NOT NULL REFERENCES users(id),"
+            " record_a VARCHAR(40) NOT NULL REFERENCES model_siebie_wpisy(id),"
+            " record_b VARCHAR(40) NOT NULL REFERENCES model_siebie_wpisy(id),"
+            " note TEXT NOT NULL DEFAULT '',"
+            " status VARCHAR(20) NOT NULL DEFAULT 'OPEN',"
+            " resolution TEXT,"
+            " created_at VARCHAR(40) NOT NULL,"
+            " CONSTRAINT uq_napiecie_para UNIQUE (record_a, record_b))"
+        ),
+        (
+            "CREATE INDEX IF NOT EXISTS ix_proby_owner_user_id"
+            " ON proby(owner_user_id)"
+        ),
+        (
+            "CREATE INDEX IF NOT EXISTS ix_proby_state"
+            " ON proby(state)"
+        ),
+        (
+            "CREATE INDEX IF NOT EXISTS ix_proba_obserwacje_proba_id"
+            " ON proba_obserwacje(proba_id)"
+        ),
+        (
+            "CREATE INDEX IF NOT EXISTS ix_proba_obserwacje_owner_user_id"
+            " ON proba_obserwacje(owner_user_id)"
+        ),
+        (
+            "CREATE INDEX IF NOT EXISTS ix_proba_obserwacje_metric_id"
+            " ON proba_obserwacje(metric_id)"
+        ),
+        (
+            "CREATE INDEX IF NOT EXISTS ix_proba_obs_metryka_dzien"
+            " ON proba_obserwacje(proba_id, metric_id, day)"
+        ),
+        (
+            "CREATE INDEX IF NOT EXISTS ix_proba_zdarzenia_proba_id"
+            " ON proba_zdarzenia_bezpieczenstwa(proba_id)"
+        ),
+        (
+            "CREATE INDEX IF NOT EXISTS ix_proba_zdarzenia_owner_user_id"
+            " ON proba_zdarzenia_bezpieczenstwa(owner_user_id)"
+        ),
+        (
+            "CREATE INDEX IF NOT EXISTS ix_model_siebie_wpisy_subject_user_id"
+            " ON model_siebie_wpisy(subject_user_id)"
+        ),
+        (
+            "CREATE INDEX IF NOT EXISTS ix_model_siebie_wpisy_domain"
+            " ON model_siebie_wpisy(domain)"
+        ),
+        (
+            "CREATE INDEX IF NOT EXISTS ix_model_siebie_wpisy_status"
+            " ON model_siebie_wpisy(status)"
+        ),
+        (
+            "CREATE INDEX IF NOT EXISTS ix_model_siebie_wpisy_zrodlo_proby_id"
+            " ON model_siebie_wpisy(zrodlo_proby_id)"
+        ),
+        (
+            "CREATE INDEX IF NOT EXISTS ix_model_siebie_napiecia_subject_user_id"
+            " ON model_siebie_napiecia(subject_user_id)"
+        ),
+        (
+            "CREATE INDEX IF NOT EXISTS ix_model_siebie_napiecia_status"
+            " ON model_siebie_napiecia(status)"
+        ),
+    ])
+)

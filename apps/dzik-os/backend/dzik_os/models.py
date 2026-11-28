@@ -2230,3 +2230,169 @@ class ExerciseBlock(Base):
     created_by: Mapped[str] = mapped_column(String(40))
     created_at: Mapped[str] = mapped_column(String(40), default=now_iso)
     updated_at: Mapped[str] = mapped_column(String(40), default=now_iso)
+
+
+# ---------------------------------------------------------------------------
+# KuSobieOS (0.81.0) — próby na sobie i model siebie.
+#
+# Tabele są TRWAŁOŚCIĄ, nie logiką: reguły należą do Core Human OS
+# (`hos_engine.experiment_engine`, `hos_engine.self_model`) i są z niego
+# wołane przez `proby/mostek.py`. Ten sam wzorzec, co zgody w `hos_bridge`:
+# wiersz jest źródłem trwałości, decyzja zapada w Core.
+#
+# Kolumny `*_json` niosą struktury, których kształtem włada Core (hipoteza,
+# protokół, metryki, test nadrzędny, wynik). Nie rozbijamy ich na kolumny,
+# bo wtedy aplikacja zaczęłaby współdecydować o kształcie — a nie ma do tego
+# prawa (warstwa niższa nie redefiniuje wyższej). Rozbite na kolumny jest
+# tylko to, po czym naprawdę filtrujemy albo co musi być sprawdzalne bez
+# deserializacji.
+# ---------------------------------------------------------------------------
+
+
+class Proba(Base):
+    """Jedna próba na sobie (N-of-1). Odpowiada `hos_engine.experiment_engine
+    .Experiment`; `state` to `CycleState`, `process_class` to `ProcessClass`,
+    `outcome` to `OutcomeCode` (osiem kodów — NIE trzy, w tym osobne R- dla
+    „zaszkodziło", którego nie wolno zrównać z brakiem efektu).
+
+    `pytanie` to sformułowanie człowieka („czy wieczorny trening psuje mi
+    sen?") — wejście do interfejsu. Hipoteza w `hypothesis_json` jest jego
+    sprowadzeniem do zdania sprawdzalnego i ma własną historię wersji.
+
+    `launch_thresholds_json` zapisujemy w chwili startu i NIGDY nie
+    aktualizujemy: różnica wobec bieżących progów w `metrics_json` jest
+    jedynym dowodem, że próg ruszono po starcie, a Core na tej podstawie
+    oznacza wynik jako poszukiwawczy."""
+
+    __tablename__ = "proby"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    owner_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    pytanie: Mapped[str] = mapped_column(Text)
+    dziedzina: Mapped[str] = mapped_column(String(40), default="body")
+    process_class: Mapped[str] = mapped_column(String(30))
+    evidence_domain: Mapped[str] = mapped_column(String(20))
+    baseline_quality: Mapped[str] = mapped_column(String(10), default="BL0")
+    state: Mapped[str] = mapped_column(String(20), default="DRAFT", index=True)
+    consent_confirmed: Mapped[bool] = mapped_column(Boolean, default=False)
+    hypothesis_json: Mapped[str] = mapped_column(Text)
+    protocol_json: Mapped[str] = mapped_column(Text)
+    metrics_json: Mapped[str] = mapped_column(Text)
+    master_test_json: Mapped[str] = mapped_column(Text)
+    hypothesis_history_json: Mapped[str] = mapped_column(Text, default="[]")
+    protocol_history_json: Mapped[str] = mapped_column(Text, default="[]")
+    launch_thresholds_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    launched_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    outcome: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    result_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    escalated: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[str] = mapped_column(String(40), default=now_iso)
+    updated_at: Mapped[str] = mapped_column(String(40), default=now_iso)
+
+
+class ProbaObserwacja(Base):
+    """Pomiar w próbie. `source` to `ObservationSource` — §4.2 źródła zakazuje
+    ich cichego łączenia, więc pomiar z urządzenia i pomiar z własnej oceny
+    pozostają osobnymi wierszami na zawsze, nawet dla tej samej metryki i
+    tego samego dnia. `day` jest numerem dnia protokołu, nie datą: protokół
+    może zacząć się kiedy indziej, niż został zapisany."""
+
+    __tablename__ = "proba_obserwacje"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    proba_id: Mapped[str] = mapped_column(ForeignKey("proby.id"), index=True)
+    owner_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    metric_id: Mapped[str] = mapped_column(String(40), index=True)
+    day: Mapped[int] = mapped_column(Integer)
+    value: Mapped[float] = mapped_column(Float)
+    source: Mapped[str] = mapped_column(String(20))
+    recorded_at: Mapped[str] = mapped_column(String(40), default=now_iso)
+
+    __table_args__ = (Index("ix_proba_obs_metryka_dzien", "proba_id", "metric_id", "day"),)
+
+
+class ProbaZdarzenieBezpieczenstwa(Base):
+    """Zdarzenie niepożądane w próbie (`SafetyEvent`). `severity` to
+    `SafetySeverity` SE0–SE4; Core sam wymusza reakcję (SE2 → wstrzymanie,
+    SE3/SE4 → zatrzymanie i eskalacja), a `reaction` zapisuje, co się
+    faktycznie stało. Append-only: zdarzenia nie są edytowane ani usuwane."""
+
+    __tablename__ = "proba_zdarzenia_bezpieczenstwa"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    proba_id: Mapped[str] = mapped_column(ForeignKey("proby.id"), index=True)
+    owner_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    severity: Mapped[str] = mapped_column(String(10))
+    description: Mapped[str] = mapped_column(Text)
+    day: Mapped[int] = mapped_column(Integer)
+    reaction: Mapped[str] = mapped_column(String(200), default="")
+    recorded_at: Mapped[str] = mapped_column(String(40), default=now_iso)
+
+
+class WpisModeluSiebie(Base):
+    """Jeden wpis w modelu siebie. Odwzorowuje `hos_engine.human_model
+    .HumanRecord`, bo to Core włada jego semantyką.
+
+    Rozróżnienie, które jest całym sensem tej tabeli, niesie
+    `evidence_type`: DECLARATION (powiedziałeś to o sobie), OBSERVATION
+    (zmierzono), HYPOTHESIS (przypuszczenie, wymaga wskazania na czym się
+    opiera). Hipoteza NIGDY nie udaje pomiaru — `evidence_refs_json` jest
+    przy OBSERVATION i HYPOTHESIS obowiązkowe i wskazuje na próbę albo
+    wypowiedź, z której wpis się wziął.
+
+    Korekta nie nadpisuje: tworzy nowy wiersz z `supersedes`, a stary
+    dostaje `status` SUPERSEDED i zostaje widoczny. Odrzucenie przez
+    człowieka daje CONTESTED, nigdy usunięcie.
+
+    Magazyn `hos_engine.self_model_store.SQLiteSelfModelStore` celowo NIE
+    jest tu użyty: jego `save_snapshot` kasuje i przepisuje wiersze
+    WSZYSTKICH osób naraz, co dla narzędzia jednoosobowego jest w porządku,
+    a dla serwera oznacza utratę zapisów przy równoległości i wczytywanie
+    cudzych danych do pamięci. Core zostaje nietknięty; trwałość robimy
+    po stronie aplikacji, per osoba — co jest też warunkiem usuwania i
+    eksportu danych na żądanie jednej osoby."""
+
+    __tablename__ = "model_siebie_wpisy"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    subject_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    domain: Mapped[str] = mapped_column(String(40), index=True)
+    key: Mapped[str] = mapped_column(String(120))
+    value_json: Mapped[str] = mapped_column(Text)
+    evidence_type: Mapped[str] = mapped_column(String(20))
+    confidence: Mapped[float] = mapped_column(Float)
+    source_id: Mapped[str] = mapped_column(String(40))
+    status: Mapped[str] = mapped_column(String(20), default="ACTIVE", index=True)
+    supersedes: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    sensitive: Mapped[bool] = mapped_column(Boolean, default=False)
+    tags_json: Mapped[str] = mapped_column(Text, default="[]")
+    evidence_refs_json: Mapped[str] = mapped_column(Text, default="[]")
+    unit: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    consent_scope: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    valid_from: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    valid_to: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    last_confirmed_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    zrodlo_proby_id: Mapped[str | None] = mapped_column(
+        ForeignKey("proby.id"), nullable=True, index=True
+    )
+    created_at: Mapped[str] = mapped_column(String(40), default=now_iso)
+
+
+class NapiecieModeluSiebie(Base):
+    """Sprzeczność między dwoma wpisami (`hos_engine.self_model.Tension`).
+    Sprzeczność jest informacją, nie błędem do wygładzenia: nie uśredniamy
+    wpisów i nie wybieramy „nowszego". Rozstrzyga wyłącznie człowiek, a
+    `resolution` zapisuje czym rozstrzygnął."""
+
+    __tablename__ = "model_siebie_napiecia"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    subject_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    record_a: Mapped[str] = mapped_column(ForeignKey("model_siebie_wpisy.id"))
+    record_b: Mapped[str] = mapped_column(ForeignKey("model_siebie_wpisy.id"))
+    note: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(20), default="OPEN", index=True)
+    resolution: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[str] = mapped_column(String(40), default=now_iso)
+
+    __table_args__ = (UniqueConstraint("record_a", "record_b", name="uq_napiecie_para"),)
