@@ -1,9 +1,10 @@
-# Plan sesji — KuSobie: próby na sobie i model siebie (0.81.0)
+# Plan sesji — KuSobieOS: próby na sobie i model siebie (0.81.0)
 
 **Skąd się wzięła ta runda.** Decyzja właściciela z 28.11.2026: współpraca
 z trenerem się zakończyła, a produkt zmienia kierunek z aplikacji
 trenerskiej na **narzędzie rozwojowe Human OS**. Nazwa widoczna dla ludzi:
-**KuSobie**. Stan przed zmianą zabezpieczony na gałęzi
+**KuSobieOS** — nazwana gałąź inicjatywy Human OS, nie osobny produkt
+obok niej (`docs/adr/ADR-KUSOBIE-001-kusobieos-jako-galaz-inicjatywy.md`). Stan przed zmianą zabezpieczony na gałęzi
 `archiwum/dzik-os-0.80.0` (ten sam commit co wdrożona wersja 0.80.0) oraz
 w paczce źródeł przekazanej właścicielowi.
 
@@ -49,10 +50,11 @@ zgód i łańcucha audytu (`dzik_os/hos_bridge.py`): wiersze w bazie są
 
 | # | Etap | Weryfikacja |
 |---|---|---|
+| 0 | pozycjonowanie: ADR-KUSOBIE-001, CLAUDE.md, ECOSYSTEM.md | przegląd własny: cytaty z konstytucji i genomu zgodne ze źródłem |
 | 1 | mostek do `experiment_engine` i `self_model`, model danych, migracja 43 | testy jednostkowe mostka, migracja w obie strony |
 | 2 | API + ekran „Próby”: pytanie → punkt odniesienia → protokół → wynik (3 stany) | testy API, E2E pełnej pętli |
 | 3 | ekran „O mnie”: zadeklarowane / zmierzone / hipoteza, „Dlaczego?”, pasmo pewności | testy API, E2E, dostępność |
-| 4 | wynik próby → wpis w modelu, napięcia, nazwa KuSobie w warstwie widocznej | pytest, mutanty, Playwright, a11y, offline |
+| 4 | wynik próby → wpis w modelu, napięcia, nazwa KuSobieOS w warstwie widocznej | pytest, mutanty, Playwright, a11y, offline |
 
 ## Czego pilnują testy (tu najłatwiej o cichą regresję)
 
