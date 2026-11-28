@@ -276,6 +276,38 @@ CONSENT_CATEGORIES: dict[str, ConsentCategory] = {
             "a trener po prostu nie użyje podsumowań AI",
         ),
         ConsentCategory(
+            key="proby_i_model_siebie",
+            label="Próby na sobie i model siebie",
+            purpose="self_model",
+            domain="self_model",
+            grantee_kind="SYSTEM",
+            required=False,
+            sensitive=True,
+            legal_basis="art. 9 ust. 2 lit. a RODO (wyraźna zgoda — pomiary "
+            "snu, energii, masy i samopoczucia są danymi zdrowotnymi)",
+            cel="prowadzenie prób na sobie (sprawdzanie własnych hipotez w "
+            "ustalonym z góry protokole) oraz zapisywanie tego, co z nich "
+            "wynika, w Twoim modelu siebie — z zachowaniem różnicy między "
+            "tym, co ZADEKLAROWAŁEŚ, co ZMIERZONO, a co jest tylko "
+            "HIPOTEZĄ. Narzędzie nie diagnozuje, nie leczy i nie zaleca: "
+            "wynik próby jest ustaleniem o sobie, nie rozpoznaniem",
+            zakres="pytanie i hipoteza, które sam formułujesz, protokół "
+            "próby wraz z progiem zapisanym PRZED startem, pomiary z "
+            "czasu próby (także te, które aplikacja już zbiera: "
+            "check-iny, pomiary, nawyki, rekordy), zgłoszone zdarzenia "
+            "niepożądane oraz wpisy modelu siebie wraz z ich źródłem",
+            odbiorcy="nikt — dane nie opuszczają aplikacji i NIE są "
+            "zestawiane z danymi innych osób ani używane do uczenia "
+            "czegokolwiek; Twój trener widzi je tylko wtedy, gdy osobno "
+            "udzielisz mu dostępu",
+            okres="do wycofania zgody; po wycofaniu próby i model siebie "
+            "zostają usunięte wraz z pomiarami, a eksport jest możliwy "
+            "do ostatniej chwili",
+            dobrowolnosc="w pełni dobrowolna i domyślnie NIEudzielona; "
+            "odmowa nie blokuje żadnej innej części aplikacji — plan, "
+            "dieta, Postępy i Wiedza działają bez niej",
+        ),
+        ConsentCategory(
             key="marketing",
             label="Marketing (opcjonalny)",
             purpose="marketing",

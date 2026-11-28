@@ -61,6 +61,7 @@ from .routers import (
     plans,
     postepy,
     privacy,
+    proby,
     profile,
     public_site,
     push,
@@ -199,7 +200,7 @@ def create_app() -> FastAPI:
         interview.router, nutrition_templates.router, ocr.router, assistant.router, imports.router,
         public_site.router, konfigurator.router, kulinaria.router, szkice.router, wywiady.router, zapotrzebowanie.router, diet.router, habits.router,
         mail_admin.router, postepy.router, plan_weekdays.router,
-        cardio.router, exercise_blocks.router,
+        cardio.router, exercise_blocks.router, proby.router,
     ):
         app.include_router(router)
 

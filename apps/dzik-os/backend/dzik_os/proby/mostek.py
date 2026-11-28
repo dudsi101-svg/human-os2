@@ -247,6 +247,11 @@ def zapisz(db: Session, wiersz: Proba, proba: Experiment) -> None:
             reaction=z.reaction, recorded_at=z.recorded_at,
         ))
 
+    # Sesja aplikacji ma `autoflush=False` (db.py), więc świeżo dopisane
+    # wiersze byłyby NIEWIDOCZNE dla zapytań do jawnego flush — a zaraz po
+    # zapisie czytamy je z powrotem, żeby zwrócić aktualny stan próby.
+    db.flush()
+
 
 def _metryka_do_slownika(m: Metric) -> dict[str, Any]:
     return {"id": m.id, "name": m.name, "kind": m.kind.value,

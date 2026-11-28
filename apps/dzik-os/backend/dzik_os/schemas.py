@@ -937,3 +937,85 @@ class DietSuggestionIn(BaseModel):
     target_fat_g: int = Field(default=0, ge=0, le=2000)
     target_carbs_g: int = Field(default=0, ge=0, le=4000)
     product_ids: list[str] = Field(min_length=1, max_length=40)
+
+
+# --- Próby na sobie (KuSobieOS 0.81.0) -------------------------------------
+#
+# Słownik wartości (klasa próby, rodzaj metryki, źródło pomiaru, waga
+# zdarzenia, kod wyniku, jakość punktu odniesienia) należy do Core i jest tu
+# wypisany jako `Literal` WYŁĄCZNIE po to, by zły napis odpadł na granicy z
+# czytelnym komunikatem, zamiast lecieć w głąb i wywalić się na enumie.
+# Jedynym źródłem prawdy pozostaje `hos_engine.experiment_engine`, a test
+# `test_slownik_schematow_zgadza_sie_z_core` pilnuje, żeby te listy nie
+# rozjechały się z silnikiem.
+
+
+class MetrykaProbyIn(BaseModel):
+    """Metryka próby. OUTCOME to to, co sprawdzasz; GUARD pilnuje szkody i
+    MUSI mieć próg — inaczej nie ma czego pilnować (bramkę trzyma serwis)."""
+
+    name: str = Field(min_length=1, max_length=120)
+    kind: Literal["OUTCOME", "PROCESS", "GUARD"]
+    unit: str = Field(default="", max_length=20)
+    stop_threshold: float | None = None
+
+
+class TestNadrzednyIn(BaseModel):
+    """Osiem odpowiedzi bramki wyjaśnialności. Każda musi być niepusta —
+    Core odmawia startu przy brakach, a człowiek pisze je ZANIM zobaczy
+    wynik, więc stają się też treścią „Dlaczego?”."""
+
+    what_it_tests: str = Field(min_length=1, max_length=600)
+    why_protocol_admissible: str = Field(min_length=1, max_length=600)
+    baseline_reference: str = Field(min_length=1, max_length=600)
+    what_is_measured: str = Field(min_length=1, max_length=600)
+    how_harm_is_recognized: str = Field(min_length=1, max_length=600)
+    when_to_stop: str = Field(min_length=1, max_length=600)
+    confounding_factors: str = Field(min_length=1, max_length=600)
+    decision_enabled: str = Field(min_length=1, max_length=600)
+
+
+class ProbaIn(BaseModel):
+    """Szkic próby. XP-8 jest w słowniku Core niedopuszczalna i Core odrzuca
+    ją przy starcie — nie wycinamy jej tutaj, żeby odmowa padła z jednego
+    miejsca i z jego uzasadnieniem."""
+
+    pytanie: str = Field(min_length=3, max_length=400)
+    hipoteza: str = Field(min_length=3, max_length=600)
+    kierunek: str = Field(min_length=1, max_length=120)
+    horyzont_dni: int = Field(ge=1, le=365)
+    protokol_opis: str = Field(min_length=3, max_length=2000)
+    czas_dni: int = Field(ge=1, le=365)
+    reguly_stopu: list[str] = Field(default=[], max_length=10)
+    metryki: list[MetrykaProbyIn] = Field(min_length=1, max_length=8)
+    test_nadrzedny: TestNadrzednyIn
+    klasa: Literal["XP-0", "XP-1", "XP-2", "XP-3", "XP-4", "XP-5", "XP-6", "XP-7", "XP-8"]
+    dziedzina: str = Field(default="body", max_length=40)
+
+
+class PunktOdniesieniaIn(BaseModel):
+    jakosc: Literal["BL0", "BL1", "BL2", "BL3", "BL4", "BL5"]
+
+
+class PomiarProbyIn(BaseModel):
+    metric_id: str = Field(min_length=1, max_length=40)
+    dzien: int = Field(ge=0, le=365)
+    wartosc: float
+    zrodlo: Literal["SELF_REPORT", "DEVICE", "LAB", "MODEL_PREDICTION", "EXPERT"] = "SELF_REPORT"
+
+
+class ZdarzenieProbyIn(BaseModel):
+    waga: Literal["SE0", "SE1", "SE2", "SE3", "SE4"]
+    opis: str = Field(min_length=1, max_length=1000)
+    dzien: int = Field(ge=0, le=365)
+
+
+class ZakonczenieProbyIn(BaseModel):
+    """`powod_nierozstrzygniecia` jest jedynym przełącznikiem między wynikiem
+    rozstrzygniętym i nierozstrzygniętym — jego podanie kieruje próbę do
+    stanu INCONCLUSIVE. „Nierozstrzygnięte" nie jest porażką i nic nie
+    zachęca do przedłużania pomiarów, żeby „wyszło"."""
+
+    kod: Literal["R+", "R?+", "R0", "R?0", "R-", "R±", "RL", "RW"]
+    podsumowanie: str = Field(min_length=1, max_length=2000)
+    powod_nierozstrzygniecia: str | None = Field(default=None, max_length=600)
